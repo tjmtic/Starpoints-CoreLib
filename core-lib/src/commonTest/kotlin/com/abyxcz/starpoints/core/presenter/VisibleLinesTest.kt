@@ -60,9 +60,13 @@ class VisibleLinesTest {
     /* A point placed by its horizontal position in this scene (true altitude; refraction is 0
     below -1°). Only the pairing is under test here, not the coordinates. */
     private fun at(azimuthDegrees: Double, altitudeDegrees: Double): Equatorial {
-        val lst =
-            localSiderealTimeDegrees(julianDate(EPOCH_MILLIS), observer.longitudeEastDegrees)
-        return horizontalToEquatorial(altitudeDegrees, azimuthDegrees, observer.latitudeDegrees, lst)
+        val lst = localSiderealTimeDegrees(julianDate(EPOCH_MILLIS), observer.longitudeEastDegrees)
+        return horizontalToEquatorial(
+            altitudeDegrees,
+            azimuthDegrees,
+            observer.latitudeDegrees,
+            lst,
+        )
     }
 
     private val vega = Equatorial(279.23473, 38.78369)
@@ -83,16 +87,31 @@ class VisibleLinesTest {
     @Test
     fun aMiddlePointBehindTheCameraBreaksTheLine() {
         val segments =
-            visibleLines(figure(vega, behindTheCamera, sheliak), view, observer, EPOCH_MILLIS, screen)
+            visibleLines(
+                figure(vega, behindTheCamera, sheliak),
+                view,
+                observer,
+                EPOCH_MILLIS,
+                screen,
+            )
         assertTrue(segments.isEmpty(), "no segment may skip the hidden point: $segments")
     }
 
     @Test
     fun aMiddlePointBelowTheHorizonNeverJoinsItsNeighbours() {
         val segments =
-            visibleLines(figure(vega, belowTheHorizon, sheliak), view, observer, EPOCH_MILLIS, screen)
+            visibleLines(
+                figure(vega, belowTheHorizon, sheliak),
+                view,
+                observer,
+                EPOCH_MILLIS,
+                screen,
+            )
         assertEquals(2, segments.size, "Vega–below and below–Sheliak, each with one end up")
-        assertFalse(segments.any { it.joinsVegaToSheliak() }, "a false Vega–Sheliak line: $segments")
+        assertFalse(
+            segments.any { it.joinsVegaToSheliak() },
+            "a false Vega–Sheliak line: $segments",
+        )
         assertEquals(500.0, segments[0].x1, TOLERANCE)
         assertEquals(250.0, segments[0].y1, TOLERANCE)
         assertEquals(segments[0].x2, segments[1].x1, TOLERANCE)
@@ -103,7 +122,8 @@ class VisibleLinesTest {
 
     @Test
     fun aSegmentWithOneEndBelowTheHorizonIsKept() {
-        val segments = visibleLines(figure(vega, belowTheHorizon), view, observer, EPOCH_MILLIS, screen)
+        val segments =
+            visibleLines(figure(vega, belowTheHorizon), view, observer, EPOCH_MILLIS, screen)
         assertEquals(1, segments.size, "one end is up and on screen; the canvas clips the rest")
         assertEquals(500.0, segments[0].x1, TOLERANCE)
         assertEquals(250.0, segments[0].y1, TOLERANCE)

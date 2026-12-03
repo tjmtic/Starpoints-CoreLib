@@ -52,7 +52,10 @@ fun visibleLines(
         .toList()
 }
 
-/** One polyline vertex: where it lands on screen (null when behind the camera), and whether it is up. */
+/**
+ * One polyline vertex: where it lands on screen (null when behind the camera), and whether it is
+ * up.
+ */
 private class Vertex(val point: ScreenPoint?, val aboveHorizon: Boolean)
 
 /*
