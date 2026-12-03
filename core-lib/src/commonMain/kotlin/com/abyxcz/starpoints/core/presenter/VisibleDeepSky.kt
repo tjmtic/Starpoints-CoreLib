@@ -4,9 +4,6 @@ import com.abyxcz.starpoints.core.catalog.DeepSkyKind
 import com.abyxcz.starpoints.core.catalog.DeepSkyObject
 import com.abyxcz.starpoints.core.math.Horizontal
 import com.abyxcz.starpoints.core.math.apparentAltitudeDegrees
-import com.abyxcz.starpoints.core.math.equatorialToHorizontal
-import com.abyxcz.starpoints.core.math.julianDate
-import com.abyxcz.starpoints.core.math.localSiderealTimeDegrees
 import com.abyxcz.starpoints.core.math.toRadians
 import com.abyxcz.starpoints.core.projection.project
 import kotlin.math.tan
@@ -91,16 +88,10 @@ fun visibleDeepSky(
     epochMillis: Long,
     screen: ScreenSize,
 ): List<DeepSkyPoint> {
-    val lst = localSiderealTimeDegrees(julianDate(epochMillis), observer.longitudeEastDegrees)
+    val sky = SkyFrame(observer, epochMillis)
     val pxPerDegree = pixelsPerDegree(view.fieldOfViewDegrees, screen.widthPx)
     return objects.mapNotNull { dso ->
-        val horizontal =
-            equatorialToHorizontal(
-                dso.position.rightAscensionDegrees,
-                dso.position.declinationDegrees,
-                observer.latitudeDegrees,
-                lst,
-            )
+        val horizontal = sky.horizontalOf(dso.position)
         val altitude = apparentAltitudeDegrees(horizontal.altitudeDegrees)
         if (altitude < 0.0) return@mapNotNull null
         project(
