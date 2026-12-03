@@ -91,8 +91,11 @@ private fun computeRight(forward: Vec3, azimuthDegrees: Double): Vec3 {
     val up = Vec3(0.0, 0.0, 1.0)
     val cross = forward cross up
     if (cross.length() < DEGENERATE_LENGTH) {
+        // Straight up or down: the limit of forward × up as the altitude approaches ±90°, which is
+        // east rotated by the look azimuth. (sin az, cos az) is the look's own horizontal
+        // direction, a quarter turn off, so the sky snapped 90° at the zenith.
         val az = azimuthDegrees.toRadians()
-        return Vec3(sin(az), cos(az), 0.0)
+        return Vec3(cos(az), -sin(az), 0.0)
     }
     return cross.normalized()
 }
