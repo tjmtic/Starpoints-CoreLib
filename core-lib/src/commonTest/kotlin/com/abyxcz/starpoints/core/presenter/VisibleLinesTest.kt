@@ -2,9 +2,14 @@ package com.abyxcz.starpoints.core.presenter
 
 import com.abyxcz.starpoints.core.catalog.ConstellationFigure
 import com.abyxcz.starpoints.core.math.Equatorial
+import com.abyxcz.starpoints.core.math.horizontalToEquatorial
+import com.abyxcz.starpoints.core.math.julianDate
+import com.abyxcz.starpoints.core.math.localSiderealTimeDegrees
 import com.abyxcz.starpoints.core.projection.LookDirection
+import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 private const val TOLERANCE = 0.5
@@ -50,6 +55,79 @@ class VisibleLinesTest {
         assertEquals(1, segments.size)
         assertEquals(500.0, segments[0].x1, TOLERANCE)
         assertEquals(250.0, segments[0].y1, TOLERANCE)
+    }
+
+    /* A point placed by its horizontal position in this scene (true altitude; refraction is 0
+    below -1°). Only the pairing is under test here, not the coordinates. */
+    private fun at(azimuthDegrees: Double, altitudeDegrees: Double): Equatorial {
+        val lst = localSiderealTimeDegrees(julianDate(EPOCH_MILLIS), observer.longitudeEastDegrees)
+        return horizontalToEquatorial(
+            altitudeDegrees,
+            azimuthDegrees,
+            observer.latitudeDegrees,
+            lst,
+        )
+    }
+
+    private val vega = Equatorial(279.23473, 38.78369)
+    private val sheliak = Equatorial(282.51998, 33.36267)
+
+    // Up, but opposite the look (az 263.5, alt 58): forward · v < 0, so project gives null.
+    private val behindTheCamera by lazy { at(azimuthDegrees = 83.4886, altitudeDegrees = 20.0) }
+
+    // In the look's direction, 10° below the horizon: it projects, far below the screen.
+    private val belowTheHorizon by lazy { at(azimuthDegrees = 263.4886, altitudeDegrees = -10.0) }
+
+    private fun ScreenSegment.joinsVegaToSheliak(): Boolean =
+        abs(x1 - 500.0) < TOLERANCE &&
+            abs(y1 - 250.0) < TOLERANCE &&
+            abs(x2 - 409.96) < TOLERANCE &&
+            abs(y2 - 266.48) < TOLERANCE
+
+    @Test
+    fun aMiddlePointBehindTheCameraBreaksTheLine() {
+        val segments =
+            visibleLines(
+                figure(vega, behindTheCamera, sheliak),
+                view,
+                observer,
+                EPOCH_MILLIS,
+                screen,
+            )
+        assertTrue(segments.isEmpty(), "no segment may skip the hidden point: $segments")
+    }
+
+    @Test
+    fun aMiddlePointBelowTheHorizonNeverJoinsItsNeighbours() {
+        val segments =
+            visibleLines(
+                figure(vega, belowTheHorizon, sheliak),
+                view,
+                observer,
+                EPOCH_MILLIS,
+                screen,
+            )
+        assertEquals(2, segments.size, "Vega–below and below–Sheliak, each with one end up")
+        assertFalse(
+            segments.any { it.joinsVegaToSheliak() },
+            "a false Vega–Sheliak line: $segments",
+        )
+        assertEquals(500.0, segments[0].x1, TOLERANCE)
+        assertEquals(250.0, segments[0].y1, TOLERANCE)
+        assertEquals(segments[0].x2, segments[1].x1, TOLERANCE)
+        assertEquals(segments[0].y2, segments[1].y1, TOLERANCE)
+        assertEquals(409.96, segments[1].x2, TOLERANCE)
+        assertEquals(266.48, segments[1].y2, TOLERANCE)
+    }
+
+    @Test
+    fun aSegmentWithOneEndBelowTheHorizonIsKept() {
+        val segments =
+            visibleLines(figure(vega, belowTheHorizon), view, observer, EPOCH_MILLIS, screen)
+        assertEquals(1, segments.size, "one end is up and on screen; the canvas clips the rest")
+        assertEquals(500.0, segments[0].x1, TOLERANCE)
+        assertEquals(250.0, segments[0].y1, TOLERANCE)
+        assertTrue(segments[0].y2 > HEIGHT_PX, "the end below the horizon is below the screen")
     }
 
     @Test
