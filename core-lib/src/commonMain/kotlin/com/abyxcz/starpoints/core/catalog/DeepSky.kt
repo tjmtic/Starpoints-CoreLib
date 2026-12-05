@@ -70,12 +70,24 @@ private data class DeepSkyEntry(
     @SerialName("class") val classification: String? = null,
 )
 
+private const val FULL_TURN_DEGREES = 360.0
+private const val POLE_DEGREES = 90.0
+private const val MAX_SIZE_AXES = 2
+
 /**
  * Parses the deep-sky catalog, keeping the file's order. Throws [IllegalArgumentException] for
- * malformed JSON or a kind code [DeepSkyKind] does not know.
+ * malformed JSON, a kind code [DeepSkyKind] does not know, or an entry that could not be shown: an
+ * id that is empty, holds whitespace or a colon, or repeats; right ascension outside
+ * [0, 360) or declination outside [-90, 90]; a magnitude that is not a number; or a size with more
+ * than two axes or one that is not positive. So a bad catalog fails when it loads, not when its
+ * object is shown.
  */
-fun parseDeepSky(json: String): List<DeepSkyObject> =
-    DEEP_SKY_JSON.decodeFromString<List<DeepSkyEntry>>(json).map { entry ->
+fun parseDeepSky(json: String): List<DeepSkyObject> {
+    val entries = DEEP_SKY_JSON.decodeFromString<List<DeepSkyEntry>>(json)
+    entries.forEach(::checkEntry)
+    val repeated = entries.groupBy { it.id }.filterValues { it.size > 1 }.keys
+    require(repeated.isEmpty()) { "deep-sky ids repeat: $repeated" }
+    return entries.map { entry ->
         val kind =
             requireNotNull(DeepSkyKind.entries.firstOrNull { it.code == entry.kind }) {
                 "${entry.id} has an unknown kind '${entry.kind}'"
@@ -91,3 +103,19 @@ fun parseDeepSky(json: String): List<DeepSkyObject> =
             classification = entry.classification,
         )
     }
+}
+
+private fun checkEntry(entry: DeepSkyEntry) {
+    val id = entry.id
+    require(id.isNotEmpty() && id.none { it.isWhitespace() || it == ':' }) {
+        "a deep-sky id has no whitespace or colon: '$id'"
+    }
+    require(entry.ra >= 0.0 && entry.ra < FULL_TURN_DEGREES) {
+        "$id: ra ${entry.ra} not in [0, 360)"
+    }
+    require(entry.dec in -POLE_DEGREES..POLE_DEGREES) { "$id: dec ${entry.dec} not in [-90, 90]" }
+    require(entry.mag.isFinite()) { "$id: magnitude ${entry.mag} is not a number" }
+    require(entry.size.size <= MAX_SIZE_AXES && entry.size.all { it > 0.0 && it.isFinite() }) {
+        "$id: size ${entry.size} is not up to two positive axes"
+    }
+}

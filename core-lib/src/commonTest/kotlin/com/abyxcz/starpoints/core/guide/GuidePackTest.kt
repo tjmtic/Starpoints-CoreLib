@@ -18,6 +18,12 @@ class GuidePackTest {
     private val plain = "{\"id\":\"plain\",\"name\":\"Plain\",\"fiction\":false}"
 
     @Test
+    fun aPackCannotDeclareTheGuideVoicePlain() {
+        val notFiction = "{\"id\":\"guide\",\"name\":\"The Guide\",\"fiction\":false}"
+        assertFailsWith<IllegalArgumentException> { parseGuidePack(pack(voice = notFiction)) }
+    }
+
+    @Test
     fun aPackGivesCuratedEntriesInItsVoice() {
         val parsed = parseGuidePack(pack())
         assertEquals("2026.10.1", parsed.version)

@@ -20,7 +20,10 @@ fun Double.toDegrees(): Double = this * DEGREES_PER_HALF_TURN / PI
 /** This angle in degrees, wrapped into [0, 360). */
 fun Double.normalizeDegrees(): Double {
     val wrapped = this % DEGREES_PER_TURN
-    return if (wrapped < 0.0) wrapped + DEGREES_PER_TURN else wrapped
+    if (wrapped >= 0.0) return wrapped
+    // A tiny negative angle plus 360 rounds to exactly 360.0, which is outside [0, 360).
+    val shifted = wrapped + DEGREES_PER_TURN
+    return if (shifted < DEGREES_PER_TURN) shifted else 0.0
 }
 
 /** Hours (right ascension, sidereal time) to degrees: 1h = 15°. */

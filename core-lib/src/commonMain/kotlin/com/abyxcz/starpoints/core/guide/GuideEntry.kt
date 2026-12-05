@@ -52,6 +52,8 @@ data class GuideVoice(val id: String, val name: String, val fiction: Boolean) {
     init {
         require(isIdText(id)) { "a voice id has no whitespace or colon: '$id'" }
         require(name.isNotBlank()) { "voice $id has no name" }
+        // A pack declares its voice; the Guide's own voice is fiction whatever a pack says.
+        require(id != GUIDE_ID || fiction) { "the Guide voice ($GUIDE_ID) is always fiction" }
     }
 
     companion object {

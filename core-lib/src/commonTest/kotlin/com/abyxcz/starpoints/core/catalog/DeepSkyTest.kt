@@ -47,6 +47,45 @@ class DeepSkyTest {
         assertEquals(DeepSkyKind.GLOBULAR_CLUSTER, DeepSkyKind.entries.single { it.code == "gc" })
     }
 
+    private fun entry(
+        id: String = "M1",
+        ra: String = "83.6",
+        dec: String = "22.0",
+        size: String = "[]",
+    ) = "{\"id\":\"$id\",\"kind\":\"snr\",\"ra\":$ra,\"dec\":$dec,\"mag\":8.4,\"size\":$size}"
+
+    @Test
+    fun aGoodEntryParses() {
+        assertEquals(
+            listOf("M1", "M2"),
+            parseDeepSky("[${entry()},${entry(id = "M2")}]").map { it.id },
+        )
+        assertEquals(
+            1,
+            parseDeepSky("[${entry(ra = "0.0", dec = "-90.0", size = "[6.0,4.0]")}]").size,
+        )
+    }
+
+    @Test
+    fun anEntryThatCouldNotBeShownIsRefusedWhenTheCatalogLoads() {
+        val bad =
+            listOf(
+                entry(id = ""),
+                entry(id = "M 31"),
+                entry(id = "messier:31"),
+                entry(ra = "360.0"),
+                entry(ra = "-0.5"),
+                entry(dec = "90.5"),
+                entry(size = "[6.0,4.0,2.0]"),
+                entry(size = "[-1.0]"),
+                entry(size = "[0.0]"),
+            )
+        for (one in bad) {
+            assertFailsWith<IllegalArgumentException>(one) { parseDeepSky("[$one]") }
+        }
+        assertFailsWith<IllegalArgumentException> { parseDeepSky("[${entry()},${entry()}]") }
+    }
+
     @Test
     fun anUnknownKindIsRefused() {
         val json = "[{\"id\":\"M1\",\"kind\":\"quasar\",\"ra\":83.6,\"dec\":22.0,\"mag\":8.4}]"
