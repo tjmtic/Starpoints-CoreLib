@@ -23,6 +23,6 @@ class SiderealTimeTest {
     @Test
     fun localSiderealTimeNormalizesLargeLongitude() {
         val lst = localSiderealTimeDegrees(2446895.5, 200.0)
-        assertTrue(lst in 0.0..360.0, "expected [0, 360), got $lst")
+        assertTrue(lst >= 0.0 && lst < 360.0, "expected [0, 360), got $lst")
     }
 }

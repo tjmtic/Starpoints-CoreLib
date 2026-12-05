@@ -14,6 +14,7 @@ private const val MAG_OFFSET = 12
 private const val BV_OFFSET = 16
 private const val COUNT_OFFSET = 4
 private const val BYTE_MASK = 0xFF
+private const val OVERFLOWING_COUNT = 1 shl 30
 
 class CatalogTest {
     @Test
@@ -47,6 +48,17 @@ class CatalogTest {
         val bytes = encode(listOf(StarRecord(1, 0.0f, 0.0f, 0.0f, 0.0f)))
         bytes[0] = 'X'.code.toByte()
         assertFailsWith<IllegalArgumentException> { readCatalog(bytes) }
+    }
+
+    @Test
+    fun aCountThatOverflowsIntThrows() {
+        // 2^30 records of 20 bytes is 5 * 2^32 bytes: in Int arithmetic 8 + count * 20 wraps to 8,
+        // the size of a bare header.
+        val header = encode(emptyList())
+        writeInt32(header, COUNT_OFFSET, OVERFLOWING_COUNT)
+        assertFailsWith<IllegalArgumentException> { readCatalog(header) }
+        writeInt32(header, COUNT_OFFSET, -OVERFLOWING_COUNT)
+        assertFailsWith<IllegalArgumentException> { readCatalog(header) }
     }
 
     @Test

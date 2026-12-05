@@ -18,13 +18,6 @@ import com.abyxcz.starpoints.core.projection.project
  */
 data class ConstellationLabel(val id: String, val name: String, val x: Double, val y: Double)
 
-/**
- * The constellation labels projected onto the screen.
- *
- * @property labels the visible labels.
- */
-data class ConstellationLabels(val labels: List<ConstellationLabel>)
-
 private fun ScreenSize.contains(p: com.abyxcz.starpoints.core.projection.ScreenPoint): Boolean =
     p.x in 0.0..widthPx && p.y in 0.0..heightPx
 
