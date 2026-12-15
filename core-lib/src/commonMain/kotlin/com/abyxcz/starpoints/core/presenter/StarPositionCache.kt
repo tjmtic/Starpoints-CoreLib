@@ -25,7 +25,8 @@ class StarPositionCache(
         private set
 
     /**
-     * Returns the apparent horizontal position of every star, in [stars] order.
+     * Returns the geometric (unrefracted) horizontal position of every star, in [stars] order.
+     * [visibleStars] applies refraction; applying it here too would count it twice.
      *
      * @param observer the observer's position.
      * @param epochMillis the observation instant in epoch milliseconds.

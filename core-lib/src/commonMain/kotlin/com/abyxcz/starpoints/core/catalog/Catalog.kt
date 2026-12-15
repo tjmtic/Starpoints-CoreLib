@@ -23,14 +23,17 @@ private val MAGIC =
  *
  * @param bytes the catalog bytes.
  * @return the decoded records.
- * @throws IllegalArgumentException on a wrong magic or a length that disagrees with the count.
+ * @throws IllegalArgumentException on a wrong magic, a negative count, or a length that disagrees
+ *   with the count.
  */
 fun readCatalog(bytes: ByteArray): List<StarRecord> {
     require(bytes.size >= HEADER_BYTES) { "catalog too short for header" }
     require(magicMatches(bytes)) { "wrong catalog magic" }
     val count = readInt32(bytes, COUNT_OFFSET)
-    val expectedSize = HEADER_BYTES + count * RECORD_BYTES
-    require(bytes.size == expectedSize) { "catalog length disagrees with record count" }
+    require(count >= 0) { "catalog record count is negative" }
+    // In Long: a count near Int.MAX_VALUE / RECORD_BYTES would overflow Int and could match.
+    val expectedSize = HEADER_BYTES.toLong() + count.toLong() * RECORD_BYTES
+    require(bytes.size.toLong() == expectedSize) { "catalog length disagrees with record count" }
     return readRecords(bytes, count)
 }
 

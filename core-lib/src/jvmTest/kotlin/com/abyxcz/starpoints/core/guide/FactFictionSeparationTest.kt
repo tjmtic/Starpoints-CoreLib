@@ -1,5 +1,6 @@
 package com.abyxcz.starpoints.core.guide
 
+import com.abyxcz.starpoints.core.ports.GuideSource
 import com.abyxcz.starpoints.core.presenter.StarFacts
 import java.io.File
 import java.lang.reflect.GenericArrayType
@@ -8,6 +9,7 @@ import java.lang.reflect.ParameterizedType
 import java.lang.reflect.Type
 import java.lang.reflect.TypeVariable
 import java.lang.reflect.WildcardType
+import kotlin.coroutines.Continuation
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -15,13 +17,28 @@ import kotlin.test.assertTrue
 private const val OUR_PACKAGE = "com.abyxcz.starpoints"
 private const val CLASS_SUFFIX = ".class"
 
+/** PackGuideSource, OnDeviceGuideSource and FallbackGuideSource. */
+private const val KNOWN_SOURCES = 3
+
+/** Holds a Guide entry through a getter only, with no backing field. */
+private class HoldsEntryByGetter {
+    val entry: GuideEntry
+        get() = error("never read")
+}
+
 /**
  * Computed facts and Guide fiction never share a type. From each fact type, every type its fields
- * can hold is walked — through arrays, type arguments, type-variable bounds, inherited fields, and
- * every subclass in its package (sealed subclasses must live there) — and none may be, extend, or
- * be extended by a fiction type; the same the other way round. A fact type may not hold `Any`,
- * which could carry anything. So fiction can never reach the fact card, and no fact sheet can carry
- * fiction. Uses Java reflection, so it runs on the JVM.
+ * and its getters can hold is walked — through arrays, type arguments, type-variable bounds,
+ * inherited fields, and every subclass in its package (sealed subclasses must live there) — and
+ * none may be, extend, or be extended by a fiction type; the same the other way round. A fact type
+ * may not hold `Any`, which could carry anything. So fiction can never reach the fact card, and no
+ * fact sheet can carry fiction.
+ *
+ * The Guide's sources are fiction too, but a source that writes on the device reads fact sheets as
+ * its input, by design: for a source only what it gives out (its getters and what its methods
+ * return) may not reach a fact. Every public type in the guide package must be named here as a
+ * fact, fiction, a source or neutral, so a new type cannot slip past unclassified. Uses Java
+ * reflection, so it runs on the JVM.
  */
 class FactFictionSeparationTest {
     private val factTypes: List<Class<*>> =
@@ -33,8 +50,34 @@ class FactFictionSeparationTest {
             GuideOrigin::class.java,
             GuideVoice::class.java,
             GuidePack::class.java,
-            PackGuideSource::class.java,
+            WriterVoice::class.java,
         )
+
+    /**
+     * The types both sides may name: what a fact or an entry is about, and how numbers are checked.
+     */
+    private val neutralTypes: List<Class<*>> =
+        listOf(GuideAnchor::class.java, NumberRule::class.java)
+
+    /** The guide package's main classes, not its tests. */
+    private val mainGuideClasses: List<Class<*>> =
+        packageClasses(GuideEntry::class.java).filter {
+            it.protectionDomain.codeSource?.location ==
+                GuideEntry::class.java.protectionDomain.codeSource?.location
+        }
+
+    /** Every Guide source in the guide package. */
+    private val sources: List<Class<*>> = mainGuideClasses.filter {
+        GuideSource::class.java.isAssignableFrom(it) && !it.isInterface
+    }
+
+    /** The public types of the guide package itself, not file facades or nested types. */
+    private val guideTypes: List<Class<*>> = mainGuideClasses.filter {
+        Modifier.isPublic(it.modifiers) &&
+            it.enclosingClass == null &&
+            !it.isSynthetic &&
+            !it.simpleName.endsWith("Kt")
+    }
 
     /** Every class named by [type]: array elements, type arguments and bounds, recursively. */
     private fun classesIn(type: Type): List<Class<*>> =
@@ -47,6 +90,36 @@ class FactFictionSeparationTest {
             is TypeVariable<*> -> type.bounds.flatMap { classesIn(it) }
             else -> emptyList()
         }
+
+    /** The types [type]'s public getters return: computed properties have no field. */
+    private fun getterTypes(type: Class<*>): List<Type> =
+        type.declaredMethods
+            .filter {
+                Modifier.isPublic(it.modifiers) &&
+                    !Modifier.isStatic(it.modifiers) &&
+                    !it.isSynthetic &&
+                    !it.isBridge &&
+                    it.parameterCount == 0
+            }
+            .map { it.genericReturnType }
+
+    /**
+     * What [type]'s public methods give out, whatever they take. A suspend function returns `Any`
+     * on the JVM; what it gives out is its continuation's type argument.
+     */
+    private fun givenOut(type: Class<*>): List<Class<*>> =
+        type.methods
+            .filter { !Modifier.isStatic(it.modifiers) && !it.isSynthetic && !it.isBridge }
+            .flatMap { method ->
+                val continuation =
+                    method.genericParameterTypes.lastOrNull()?.takeIf {
+                        it is ParameterizedType && it.rawType == Continuation::class.java
+                    }
+                listOfNotNull(method.genericReturnType, continuation)
+            }
+            .flatMap { classesIn(it) }
+            .filter { it.name.startsWith(OUR_PACKAGE) }
+            .flatMap { reachable(it) }
 
     /** [type]'s instance fields, its superclasses' included. */
     private fun instanceFields(type: Class<*>) =
@@ -84,7 +157,9 @@ class FactFictionSeparationTest {
         while (queue.isNotEmpty()) {
             val type = queue.removeFirst()
             if (!seen.add(type)) continue
-            val held = instanceFields(type).flatMap { classesIn(it.genericType) }
+            val held =
+                instanceFields(type).flatMap { classesIn(it.genericType) } +
+                    getterTypes(type).flatMap { classesIn(it) }
             val subclasses = packageClasses(type).filter { it != type && type.isAssignableFrom(it) }
             val next = held + type.declaredClasses + subclasses
             queue.addAll(next.filter { it.name.startsWith(OUR_PACKAGE) })
@@ -138,6 +213,45 @@ class FactFictionSeparationTest {
                 }
             }
         }
+    }
+
+    @Test
+    fun noFactTypeReachesASource() {
+        assertTrue(sources.size >= KNOWN_SOURCES, "the scan found only $sources")
+        for (fact in factTypes) {
+            val found = reachable(fact).filter { held -> sources.any { related(held, it) } }
+            assertTrue(found.isEmpty(), "${fact.simpleName} can hold a source via $found")
+        }
+    }
+
+    @Test
+    fun noSourceGivesOutAFact() {
+        for (source in sources) {
+            val given = givenOut(source)
+            assertTrue(
+                GuideEntry::class.java in given,
+                "the walk missed ${source.simpleName}'s entries",
+            )
+            for (fact in factTypes) {
+                val found = given.filter { related(it, fact) }
+                assertTrue(found.isEmpty(), "${source.simpleName} gives out ${fact.simpleName}")
+            }
+        }
+    }
+
+    @Test
+    fun everyGuideTypeIsClassified() {
+        val known = factTypes + fictionTypes + neutralTypes + sources
+        val unclassified = guideTypes.filter { it !in known }
+        assertTrue(
+            unclassified.isEmpty(),
+            "classify these as fact, fiction or neutral: $unclassified",
+        )
+    }
+
+    @Test
+    fun theWalkSeesGetters() {
+        assertTrue(GuideEntry::class.java in reachable(HoldsEntryByGetter::class.java))
     }
 
     @Test
