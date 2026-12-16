@@ -42,7 +42,12 @@ private class HoldsEntryByGetter {
  */
 class FactFictionSeparationTest {
     private val factTypes: List<Class<*>> =
-        listOf(FactSheet::class.java, Fact::class.java, StarFacts::class.java)
+        listOf(
+            FactSheet::class.java,
+            Fact::class.java,
+            StarFacts::class.java,
+            FactCatalog::class.java,
+        )
 
     private val fictionTypes: List<Class<*>> =
         listOf(
