@@ -52,30 +52,45 @@ fun visibleLines(
         .toList()
 }
 
+/**
+ * One polyline vertex: where it lands on screen (null when behind the camera), and whether it is
+ * up.
+ */
+private class Vertex(val point: ScreenPoint?, val aboveHorizon: Boolean)
+
+/*
+ * Pair consecutive vertices FIRST, then judge each pair: a vertex that is dropped must break the
+ * line, never join its neighbours (dropping it before pairing drew A–C for a figure A–B–C).
+ */
 private fun segmentsFor(
     line: List<Equatorial>,
     view: SkyView,
     latitudeDegrees: Double,
     lst: Double,
     screen: ScreenSize,
-): Sequence<ScreenSegment> {
-    val projected = line.mapNotNull { pointFor(it, view, latitudeDegrees, lst, screen) }
-    return projected.windowed(2).asSequence().mapNotNull { (a, b) ->
-        if (screen.shows(a) || screen.shows(b)) {
-            ScreenSegment(a.x, a.y, b.x, b.y)
-        } else {
-            null
-        }
-    }
+): Sequence<ScreenSegment> =
+    line
+        .map { vertexFor(it, view, latitudeDegrees, lst, screen) }
+        .zipWithNext()
+        .asSequence()
+        .mapNotNull { (a, b) -> segmentOf(a, b, screen) }
+
+private fun segmentOf(a: Vertex, b: Vertex, screen: ScreenSize): ScreenSegment? {
+    val start = a.point
+    val end = b.point
+    if (start == null || end == null) return null // either end behind the camera
+    val up = a.aboveHorizon || b.aboveHorizon // both below: drop; one below: the canvas clips
+    val seen = screen.shows(start) || screen.shows(end)
+    return if (up && seen) ScreenSegment(start.x, start.y, end.x, end.y) else null
 }
 
-private fun pointFor(
+private fun vertexFor(
     point: Equatorial,
     view: SkyView,
     latitudeDegrees: Double,
     lst: Double,
     screen: ScreenSize,
-): ScreenPoint? {
+): Vertex {
     val horizontal =
         equatorialToHorizontal(
             point.rightAscensionDegrees,
@@ -84,12 +99,13 @@ private fun pointFor(
             lst,
         )
     val altitude = apparentAltitudeDegrees(horizontal.altitudeDegrees)
-    if (altitude < 0.0) return null
-    return project(
-        Horizontal(altitude, horizontal.azimuthDegrees),
-        view.look,
-        view.fieldOfViewDegrees,
-        screen.widthPx,
-        screen.heightPx,
-    )
+    val projected =
+        project(
+            Horizontal(altitude, horizontal.azimuthDegrees),
+            view.look,
+            view.fieldOfViewDegrees,
+            screen.widthPx,
+            screen.heightPx,
+        )
+    return Vertex(projected, altitude >= 0.0)
 }
