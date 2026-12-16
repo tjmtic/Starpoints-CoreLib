@@ -4,9 +4,6 @@ import com.abyxcz.starpoints.core.catalog.ConstellationFigure
 import com.abyxcz.starpoints.core.math.Equatorial
 import com.abyxcz.starpoints.core.math.Horizontal
 import com.abyxcz.starpoints.core.math.apparentAltitudeDegrees
-import com.abyxcz.starpoints.core.math.equatorialToHorizontal
-import com.abyxcz.starpoints.core.math.julianDate
-import com.abyxcz.starpoints.core.math.localSiderealTimeDegrees
 import com.abyxcz.starpoints.core.projection.ScreenPoint
 import com.abyxcz.starpoints.core.projection.project
 
@@ -43,12 +40,11 @@ fun visibleLines(
     epochMillis: Long,
     screen: ScreenSize,
 ): List<ScreenSegment> {
-    val jd = julianDate(epochMillis)
-    val lst = localSiderealTimeDegrees(jd, observer.longitudeEastDegrees)
+    val sky = SkyFrame(observer, epochMillis)
     return figures
         .asSequence()
         .flatMap { figure -> figure.polylines.asSequence() }
-        .flatMap { line -> segmentsFor(line, view, observer.latitudeDegrees, lst, screen) }
+        .flatMap { line -> segmentsFor(line, view, sky, screen) }
         .toList()
 }
 
@@ -65,12 +61,11 @@ private class Vertex(val point: ScreenPoint?, val aboveHorizon: Boolean)
 private fun segmentsFor(
     line: List<Equatorial>,
     view: SkyView,
-    latitudeDegrees: Double,
-    lst: Double,
+    sky: SkyFrame,
     screen: ScreenSize,
 ): Sequence<ScreenSegment> =
     line
-        .map { vertexFor(it, view, latitudeDegrees, lst, screen) }
+        .map { vertexFor(it, view, sky, screen) }
         .zipWithNext()
         .asSequence()
         .mapNotNull { (a, b) -> segmentOf(a, b, screen) }
@@ -87,17 +82,10 @@ private fun segmentOf(a: Vertex, b: Vertex, screen: ScreenSize): ScreenSegment? 
 private fun vertexFor(
     point: Equatorial,
     view: SkyView,
-    latitudeDegrees: Double,
-    lst: Double,
+    sky: SkyFrame,
     screen: ScreenSize,
 ): Vertex {
-    val horizontal =
-        equatorialToHorizontal(
-            point.rightAscensionDegrees,
-            point.declinationDegrees,
-            latitudeDegrees,
-            lst,
-        )
+    val horizontal = sky.horizontalOf(point)
     val altitude = apparentAltitudeDegrees(horizontal.altitudeDegrees)
     val projected =
         project(

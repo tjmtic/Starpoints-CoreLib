@@ -3,9 +3,6 @@ package com.abyxcz.starpoints.core.presenter
 import com.abyxcz.starpoints.core.catalog.StarRecord
 import com.abyxcz.starpoints.core.math.DEGREES_PER_HOUR
 import com.abyxcz.starpoints.core.math.apparentAltitudeDegrees
-import com.abyxcz.starpoints.core.math.equatorialToHorizontal
-import com.abyxcz.starpoints.core.math.julianDate
-import com.abyxcz.starpoints.core.math.localSiderealTimeDegrees
 import com.abyxcz.starpoints.core.math.normalizeDegrees
 import kotlin.math.abs
 import kotlin.math.roundToLong
@@ -95,15 +92,9 @@ fun starFacts(
     observer: Observer,
     epochMillis: Long,
 ): StarFacts {
-    val jd = julianDate(epochMillis)
-    val lst = localSiderealTimeDegrees(jd, observer.longitudeEastDegrees)
     val horizontal =
-        equatorialToHorizontal(
-            star.rightAscensionDegrees.toDouble(),
-            star.declinationDegrees.toDouble(),
-            observer.latitudeDegrees,
-            lst,
-        )
+        SkyFrame(observer, epochMillis)
+            .horizontalOf(star.rightAscensionDegrees.toDouble(), star.declinationDegrees.toDouble())
     val altitude = apparentAltitudeDegrees(horizontal.altitudeDegrees)
     return StarFacts(
         id = star.id,

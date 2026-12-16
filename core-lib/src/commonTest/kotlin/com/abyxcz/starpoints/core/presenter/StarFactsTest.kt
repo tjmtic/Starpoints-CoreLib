@@ -40,8 +40,10 @@ class StarFactsTest {
 
         assertEquals("Vega", facts.name)
         assertEquals("white", facts.colorName)
-        assertEquals(58.0508, facts.altitudeDegrees, 1e-3)
-        assertEquals(263.4886, facts.azimuthDegrees, 1e-3)
+        // J2000 precessed to the date, then refracted (independent Meeus ch. 12/13/21 computation);
+        // the J2000 sky was 58.0508/263.4886, 0.18° off.
+        assertEquals(58.2044, facts.altitudeDegrees, 1e-3)
+        assertEquals(263.3234, facts.azimuthDegrees, 1e-3)
         assertTrue(facts.aboveHorizon)
     }
 }
