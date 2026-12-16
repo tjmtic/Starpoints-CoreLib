@@ -38,6 +38,9 @@ class GuideVoiceTest {
         assertFailsWith<IllegalArgumentException> { GuideVoice("guide:2", "G", fiction = true) }
         assertFailsWith<IllegalArgumentException> { GuideVoice("plain", " ", fiction = false) }
         assertFailsWith<IllegalArgumentException> {
+            GuideVoice(GuideVoice.GUIDE_ID, "The Guide", fiction = false)
+        }
+        assertFailsWith<IllegalArgumentException> {
             GuideEntry("vega", vega, "Vega", "Text.", pack, voice = "the guide")
         }
     }

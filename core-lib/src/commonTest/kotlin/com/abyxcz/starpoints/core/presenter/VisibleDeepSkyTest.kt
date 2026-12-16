@@ -16,8 +16,11 @@ private const val HEIGHT_PX = 500.0
 class VisibleDeepSkyTest {
     private val observer = Observer(51.4769, 0.0)
     private val screen = ScreenSize(WIDTH_PX, HEIGHT_PX)
+    // Vega as seen at EPOCH_MILLIS from Greenwich: its J2000 position precessed to the date, then
+    // refracted (an independent Meeus ch. 12/13/21 computation; the J2000 sky was
+    // 263.4886/58.0508).
     private val vegaLook =
-        LookDirection(azimuthDegrees = 263.4886, altitudeDegrees = 58.0508, rollDegrees = 0.0)
+        LookDirection(azimuthDegrees = 263.3234, altitudeDegrees = 58.2044, rollDegrees = 0.0)
 
     private fun atVega(size: List<Double>, kind: DeepSkyKind = DeepSkyKind.PLANETARY_NEBULA) =
         DeepSkyObject("M57", kind, Equatorial(279.23473, 38.78369), 8.8, size)

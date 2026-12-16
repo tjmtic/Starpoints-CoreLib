@@ -4,9 +4,6 @@ import com.abyxcz.starpoints.core.catalog.StarRecord
 import com.abyxcz.starpoints.core.catalog.magnitudeLimitFor
 import com.abyxcz.starpoints.core.math.Horizontal
 import com.abyxcz.starpoints.core.math.apparentAltitudeDegrees
-import com.abyxcz.starpoints.core.math.equatorialToHorizontal
-import com.abyxcz.starpoints.core.math.julianDate
-import com.abyxcz.starpoints.core.math.localSiderealTimeDegrees
 import com.abyxcz.starpoints.core.projection.ScreenPoint
 import com.abyxcz.starpoints.core.projection.project
 
@@ -59,15 +56,9 @@ fun visibleStars(
     screen: ScreenSize,
     magnitudeLimit: Double = magnitudeLimitFor(view.fieldOfViewDegrees),
 ): List<SkyPoint> {
-    val jd = julianDate(epochMillis)
-    val lst = localSiderealTimeDegrees(jd, observer.longitudeEastDegrees)
+    val sky = SkyFrame(observer, epochMillis)
     val positions = stars.map { star ->
-        equatorialToHorizontal(
-            star.rightAscensionDegrees.toDouble(),
-            star.declinationDegrees.toDouble(),
-            observer.latitudeDegrees,
-            lst,
-        )
+        sky.horizontalOf(star.rightAscensionDegrees.toDouble(), star.declinationDegrees.toDouble())
     }
     return visibleStars(stars, positions, view, screen, magnitudeLimit)
 }

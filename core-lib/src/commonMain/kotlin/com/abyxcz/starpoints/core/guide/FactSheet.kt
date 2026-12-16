@@ -22,8 +22,10 @@ private const val HIP_PREFIX = "HIP "
 
 /**
  * The true, computed facts about one anchored object, which a Guide entry is grounded on. Only the
- * core builds one (its constructor and `copy` are internal), from catalog data, so nothing outside
- * the core can put fiction into a fact sheet.
+ * core builds one (its constructor and `copy` are internal), and only from a [FactCatalog], which
+ * only the core parses from the catalog files: nothing outside the core can put fiction into a fact
+ * sheet. (The builders below took records and names that anyone can construct, so they are internal
+ * now.)
  *
  * @property anchor the object the facts are about.
  * @property title the object's name, or its designation when it has none; a deep-sky object's name
@@ -39,7 +41,7 @@ internal constructor(val anchor: GuideAnchor, val title: String, val facts: List
  * one more than the number of catalog stars strictly brighter, so stars of equal magnitude share a
  * rank.
  */
-fun starFactSheet(
+internal fun starFactSheet(
     star: StarRecord,
     catalog: List<StarRecord>,
     names: Map<Int, String>,
@@ -66,7 +68,7 @@ fun starFactSheet(
  * the one merged [figure], so its sheet is titled by the words their names share ("Serpens") and
  * lists both parts.
  */
-fun constellationFactSheet(
+internal fun constellationFactSheet(
     id: String,
     parts: List<Constellation>,
     figure: ConstellationFigure?,
@@ -93,7 +95,7 @@ fun constellationFactSheet(
  * The fact sheet for the deep-sky object [dso], titled by its name and catalog id ("Andromeda
  * (M31)"), or by the id alone when it has no name. Its magnitude keeps the catalog's one decimal.
  */
-fun deepSkyFactSheet(dso: DeepSkyObject): FactSheet {
+internal fun deepSkyFactSheet(dso: DeepSkyObject): FactSheet {
     val facts = buildList {
         dso.name?.let { add(Fact("name", it)) }
         add(Fact("designation", dso.id))

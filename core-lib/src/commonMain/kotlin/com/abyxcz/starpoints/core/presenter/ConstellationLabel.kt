@@ -3,9 +3,6 @@ package com.abyxcz.starpoints.core.presenter
 import com.abyxcz.starpoints.core.catalog.Constellation
 import com.abyxcz.starpoints.core.math.Horizontal
 import com.abyxcz.starpoints.core.math.apparentAltitudeDegrees
-import com.abyxcz.starpoints.core.math.equatorialToHorizontal
-import com.abyxcz.starpoints.core.math.julianDate
-import com.abyxcz.starpoints.core.math.localSiderealTimeDegrees
 import com.abyxcz.starpoints.core.projection.project
 
 /**
@@ -17,13 +14,6 @@ import com.abyxcz.starpoints.core.projection.project
  * @property y screen y in pixels.
  */
 data class ConstellationLabel(val id: String, val name: String, val x: Double, val y: Double)
-
-/**
- * The constellation labels projected onto the screen.
- *
- * @property labels the visible labels.
- */
-data class ConstellationLabels(val labels: List<ConstellationLabel>)
 
 private fun ScreenSize.contains(p: com.abyxcz.starpoints.core.projection.ScreenPoint): Boolean =
     p.x in 0.0..widthPx && p.y in 0.0..heightPx
@@ -45,28 +35,17 @@ fun visibleConstellationLabels(
     epochMillis: Long,
     screen: ScreenSize,
 ): List<ConstellationLabel> {
-    val jd = julianDate(epochMillis)
-    val lst = localSiderealTimeDegrees(jd, observer.longitudeEastDegrees)
-    return constellations
-        .asSequence()
-        .mapNotNull { labelFor(it, view, observer.latitudeDegrees, lst, screen) }
-        .toList()
+    val sky = SkyFrame(observer, epochMillis)
+    return constellations.asSequence().mapNotNull { labelFor(it, view, sky, screen) }.toList()
 }
 
 private fun labelFor(
     constellation: Constellation,
     view: SkyView,
-    latitudeDegrees: Double,
-    lst: Double,
+    sky: SkyFrame,
     screen: ScreenSize,
 ): ConstellationLabel? {
-    val horizontal =
-        equatorialToHorizontal(
-            constellation.labelRaDegrees,
-            constellation.labelDecDegrees,
-            latitudeDegrees,
-            lst,
-        )
+    val horizontal = sky.horizontalOf(constellation.labelRaDegrees, constellation.labelDecDegrees)
     val altitude = apparentAltitudeDegrees(horizontal.altitudeDegrees)
     if (altitude < 0.0) return null
     return project(

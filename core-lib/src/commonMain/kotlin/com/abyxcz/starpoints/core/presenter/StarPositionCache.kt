@@ -2,9 +2,6 @@ package com.abyxcz.starpoints.core.presenter
 
 import com.abyxcz.starpoints.core.catalog.StarRecord
 import com.abyxcz.starpoints.core.math.Horizontal
-import com.abyxcz.starpoints.core.math.equatorialToHorizontal
-import com.abyxcz.starpoints.core.math.julianDate
-import com.abyxcz.starpoints.core.math.localSiderealTimeDegrees
 
 /**
  * Caches star horizontal positions, recomputing at most once per [refreshMillis].
@@ -25,7 +22,8 @@ class StarPositionCache(
         private set
 
     /**
-     * Returns the apparent horizontal position of every star, in [stars] order.
+     * Returns the geometric (unrefracted) horizontal position of every star, in [stars] order.
+     * [visibleStars] applies refraction; applying it here too would count it twice.
      *
      * @param observer the observer's position.
      * @param epochMillis the observation instant in epoch milliseconds.
@@ -37,14 +35,11 @@ class StarPositionCache(
                 kotlin.math.abs(epochMillis - lastEpochMillis) >= refreshMillis
         if (!needsRecompute) return lastPositions
 
-        val jd = julianDate(epochMillis)
-        val lst = localSiderealTimeDegrees(jd, observer.longitudeEastDegrees)
+        val sky = SkyFrame(observer, epochMillis)
         val positions = stars.map { star ->
-            equatorialToHorizontal(
+            sky.horizontalOf(
                 star.rightAscensionDegrees.toDouble(),
                 star.declinationDegrees.toDouble(),
-                observer.latitudeDegrees,
-                lst,
             )
         }
         lastObserver = observer
